@@ -1,0 +1,14 @@
+assign_reading:
+  fields:
+    person:
+      example: "Alex"
+      selector:
+        text:
+    device_id:
+      selector:
+        device:
+          integration: peakflow
+    reading_id:
+      example: "2026-12-01T16:58:42.145453+00:00"
+      selector:
+        text:

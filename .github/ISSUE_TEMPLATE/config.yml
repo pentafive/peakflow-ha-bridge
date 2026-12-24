@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Dashboard examples
+    url: https://github.com/pentafive/peakflow-ha-bridge/blob/main/docs/wiki/Dashboard-Examples.md
+    about: Ready-made dashboards, single cards and a notification

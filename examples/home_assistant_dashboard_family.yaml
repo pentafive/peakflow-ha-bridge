@@ -1,0 +1,498 @@
+# Home Assistant dashboard view for the Peak Flow Meter integration
+#
+# Two people sharing two meters.
+#
+# Needs two cards from the Marketplace: Mushroom and mini-graph-card.
+#
+# How to use it: open a dashboard, edit it, add a view, choose
+# "Edit in YAML" and replace everything there with this file. Then:
+#
+# 1. Add both people in the integration, if you haven't yet, and replace "alex",
+#    "Alex", "sam" and "Sam" below with their names.
+# 2. "sonmol" is the usual name of a Sonmol meter and "spirolink" that of
+#    a SpiroLink. If you have only one meter, delete the other one's cards.
+#
+# Before a blow, pick the person under "Next reading is for (10 min)". The pick lasts ten
+# minutes. Forgot? Use "Last reading belongs to" afterwards.
+#
+# The colors on the gauges and in the 10-day charts change at 50 and 80 %. If you
+# set other zones for a person, change those numbers here too.
+#
+# The charts show a reading at the time it arrived, and days without a reading repeat
+# the last value. The table shows when each reading was really taken.
+#
+# Not a medical device. Follow the action plan from your doctor.
+#
+title: Peak Flow
+path: peak-flow
+icon: mdi:lungs
+type: sections
+max_columns: 3
+badges:
+  - type: entity
+    entity: sensor.alex_zone
+    name: Alex
+    icon: mdi:lungs
+    show_name: true
+    show_state: true
+  - type: entity
+    entity: sensor.sam_zone
+    name: Sam
+    icon: mdi:lungs
+    show_name: true
+    show_state: true
+sections:
+  - type: grid
+    column_span: 1
+    cards:
+      - type: heading
+        heading: Take a reading
+        heading_style: title
+      - type: heading
+        heading: Sonmol
+        heading_style: subtitle
+        icon: mdi:bluetooth
+      - grid_options:
+          columns: full
+        type: custom:mushroom-select-card
+        entity: select.sonmol_next_reading_is_for
+        name: Next reading is for (10 min)
+        icon: mdi:account-arrow-right
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.sonmol_peak_flow
+            primary: Last blow
+            secondary: '{{ ''%.0f L/min'' % states(''sensor.sonmol_peak_flow'') | float(0) if has_value(''sensor.sonmol_peak_flow'') else ''--'' }}'
+            icon: mdi:lungs
+            icon_color: '{{ {''green'': ''#4caf50'', ''yellow'': ''#ff9800'', ''red'': ''#f44336''}.get(states(''sensor.sonmol_zone''), ''#607d8b'') }}'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.sonmol_connected
+            primary: Connection
+            secondary: '{{ ''Connected'' if is_state(''binary_sensor.sonmol_connected'', ''on'') else ''In range'' if has_value(''button.sonmol_sync_now'') or is_state(''button.sonmol_sync_now'', ''unknown'') else ''Off or away'' }}'
+            icon: mdi:bluetooth
+            icon_color: '{{ ''#2196f3'' if is_state(''binary_sensor.sonmol_connected'', ''on'') else ''#607d8b'' }}'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.sonmol_last_reading
+            primary: Taken
+            secondary: '{{ as_timestamp(states(''sensor.sonmol_last_reading'')) | timestamp_custom(''%b %-d, %H:%M'') if has_value(''sensor.sonmol_last_reading'') else ''--'' }}'
+            icon: mdi:clock-outline
+            icon_color: '#795548'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: sensor.sonmol_last_sync
+            primary: Last sync
+            secondary: '{{ as_timestamp(states(''sensor.sonmol_last_sync'')) | timestamp_custom(''%b %-d, %H:%M'') if has_value(''sensor.sonmol_last_sync'') else ''--'' }}'
+            icon: mdi:sync
+            icon_color: '#607d8b'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: custom:mushroom-select-card
+        entity: select.sonmol_last_reading_belongs_to
+        name: Last reading belongs to
+        icon: mdi:account-check
+      - type: heading
+        heading: SpiroLink
+        heading_style: subtitle
+        icon: mdi:bluetooth
+      - grid_options:
+          columns: full
+        type: custom:mushroom-select-card
+        entity: select.spirolink_next_reading_is_for
+        name: Next reading is for (10 min)
+        icon: mdi:account-arrow-right
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.spirolink_peak_flow
+            primary: Last blow
+            secondary: '{{ ''%.0f L/min'' % states(''sensor.spirolink_peak_flow'') | float(0) if has_value(''sensor.spirolink_peak_flow'') else ''--'' }}'
+            icon: mdi:lungs
+            icon_color: '{{ {''green'': ''#4caf50'', ''yellow'': ''#ff9800'', ''red'': ''#f44336''}.get(states(''sensor.spirolink_zone''), ''#607d8b'') }}'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: binary_sensor.spirolink_connected
+            primary: Connection
+            secondary: '{{ ''Connected'' if is_state(''binary_sensor.spirolink_connected'', ''on'') else ''In range'' if has_value(''button.spirolink_sync_now'') or is_state(''button.spirolink_sync_now'', ''unknown'') else ''Off or away'' }}'
+            icon: mdi:bluetooth
+            icon_color: '{{ ''#2196f3'' if is_state(''binary_sensor.spirolink_connected'', ''on'') else ''#607d8b'' }}'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.spirolink_last_reading
+            primary: Taken
+            secondary: '{{ as_timestamp(states(''sensor.spirolink_last_reading'')) | timestamp_custom(''%b %-d, %H:%M'') if has_value(''sensor.spirolink_last_reading'') else ''--'' }}'
+            icon: mdi:clock-outline
+            icon_color: '#795548'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: sensor.spirolink_last_sync
+            primary: Last sync
+            secondary: '{{ as_timestamp(states(''sensor.spirolink_last_sync'')) | timestamp_custom(''%b %-d, %H:%M'') if has_value(''sensor.spirolink_last_sync'') else ''--'' }}'
+            icon: mdi:sync
+            icon_color: '#607d8b'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: custom:mushroom-select-card
+        entity: select.spirolink_last_reading_belongs_to
+        name: Last reading belongs to
+        icon: mdi:account-check
+  - type: grid
+    column_span: 1
+    cards:
+      - type: heading
+        heading: Alex
+        heading_style: title
+      - grid_options:
+          columns: full
+        type: markdown
+        text_only: true
+        visibility:
+          - condition: or
+            conditions:
+              - condition: state
+                entity: sensor.alex_zone
+                state: yellow
+              - condition: state
+                entity: sensor.alex_zone
+                state: red
+        content: '{% set p = states(''sensor.alex_peak_flow_of_reference'') %}{% if is_state(''sensor.alex_zone'', ''red'') %}<ha-alert alert-type="error" title="Red zone">The last reading was {{ p }} % of the reference. Follow your action plan now.</ha-alert>{% elif is_state(''sensor.alex_zone'', ''yellow'') %}<ha-alert alert-type="warning" title="Yellow zone">The last reading was {{ p }} % of the reference. Check your action plan.</ha-alert>{% endif %}'
+      - grid_options:
+          columns: full
+        type: gauge
+        visibility: &id001
+          - condition: numeric_state
+            entity: sensor.alex_peak_flow_of_reference
+            above: 0
+        entity: sensor.alex_peak_flow_of_reference
+        name: Of reference
+        min: 0
+        max: 120
+        needle: true
+        segments:
+          - from: 0
+            color: '#f44336'
+          - from: 50
+            color: '#ff9800'
+          - from: 80
+            color: '#4caf50'
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.alex_peak_flow
+            primary: Peak flow
+            secondary: '{{ ''%.0f L/min'' % states(''sensor.alex_peak_flow'') | float(0) if has_value(''sensor.alex_peak_flow'') else ''--'' }}'
+            icon: mdi:lungs
+            icon_color: '{{ {''green'': ''#4caf50'', ''yellow'': ''#ff9800'', ''red'': ''#f44336''}.get(states(''sensor.alex_zone''), ''#607d8b'') }}'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: sensor.alex_zone
+            primary: Zone
+            secondary: '{{ {''green'': ''Green'', ''yellow'': ''Yellow · caution'', ''red'': ''Red · act now''}.get(states(''sensor.alex_zone''), ''--'') }}'
+            icon: mdi:traffic-light
+            icon_color: '{{ {''green'': ''#4caf50'', ''yellow'': ''#ff9800'', ''red'': ''#f44336''}.get(states(''sensor.alex_zone''), ''#607d8b'') }}'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.alex_fev1
+            primary: FEV1
+            secondary: '{{ ''%.2f L'' % states(''sensor.alex_fev1'') | float(0) if has_value(''sensor.alex_fev1'') else ''--'' }}'
+            icon: mdi:weather-windy
+            icon_color: '#2196f3'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: sensor.alex_personal_best
+            primary: Personal best
+            secondary: '{{ ''%.0f L/min'' % states(''sensor.alex_personal_best'') | float(0) if has_value(''sensor.alex_personal_best'') else ''--'' }}'
+            icon: mdi:trophy
+            icon_color: '#9c27b0'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.alex_last_reading
+            primary: Last reading
+            secondary: '{{ as_timestamp(states(''sensor.alex_last_reading'')) | timestamp_custom(''%b %-d, %H:%M'') if has_value(''sensor.alex_last_reading'') else ''--'' }}'
+            icon: mdi:clock-outline
+            icon_color: '#795548'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: sensor.alex_readings
+            primary: Readings
+            secondary: '{{ states(''sensor.alex_readings'') if has_value(''sensor.alex_readings'') else ''--'' }}'
+            icon: mdi:counter
+            icon_color: '#607d8b'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: custom:mini-graph-card
+        visibility: *id001
+        name: Of reference, last 10 days
+        icon: mdi:chart-line
+        entities:
+          - entity: sensor.alex_peak_flow_of_reference
+            name: Of reference
+        hours_to_show: 240
+        points_per_hour: 0.25
+        aggregate_func: min
+        smoothing: false
+        height: 120
+        line_width: 3
+        lower_bound: ~40
+        upper_bound: ~100
+        decimals: 0
+        color_thresholds:
+          - value: 0
+            color: '#f44336'
+          - value: 50
+            color: '#ff9800'
+          - value: 80
+            color: '#4caf50'
+        color_thresholds_transition: hard
+        show:
+          state: false
+          labels: true
+          points: false
+          fill: fade
+      - grid_options:
+          columns: full
+        type: markdown
+        content: '{% set rows = (state_attr(''sensor.alex_readings'', ''recent'') or [])[:8] %}{% if rows %}| Taken | L/min | FEV1 | | Meter |
+
+          |:--|--:|--:|--:|:--|
+
+          {% for r in rows %}| {{ as_timestamp(r.time) | timestamp_custom(''%b %-d, %H:%M'') }} | {{ r.pef }} | {{ ''%.2f'' % r.fev1 if r.fev1 is number else ''--'' }} | <font color="{{ {''green'': ''#4caf50'', ''yellow'': ''#ff9800'', ''red'': ''#f44336''}.get(r.zone, ''#607d8b'') }}">{{ r.percent if r.percent is number else ''--'' }} %</font> | {{ r.meter }} |
+
+          {% endfor %}{% else %}No readings yet.{% endif %}'
+  - type: grid
+    column_span: 1
+    cards:
+      - type: heading
+        heading: Sam
+        heading_style: title
+      - grid_options:
+          columns: full
+        type: markdown
+        text_only: true
+        visibility:
+          - condition: or
+            conditions:
+              - condition: state
+                entity: sensor.sam_zone
+                state: yellow
+              - condition: state
+                entity: sensor.sam_zone
+                state: red
+        content: '{% set p = states(''sensor.sam_peak_flow_of_reference'') %}{% if is_state(''sensor.sam_zone'', ''red'') %}<ha-alert alert-type="error" title="Red zone">The last reading was {{ p }} % of the reference. Follow your action plan now.</ha-alert>{% elif is_state(''sensor.sam_zone'', ''yellow'') %}<ha-alert alert-type="warning" title="Yellow zone">The last reading was {{ p }} % of the reference. Check your action plan.</ha-alert>{% endif %}'
+      - grid_options:
+          columns: full
+        type: gauge
+        visibility: &id002
+          - condition: numeric_state
+            entity: sensor.sam_peak_flow_of_reference
+            above: 0
+        entity: sensor.sam_peak_flow_of_reference
+        name: Of reference
+        min: 0
+        max: 120
+        needle: true
+        segments:
+          - from: 0
+            color: '#f44336'
+          - from: 50
+            color: '#ff9800'
+          - from: 80
+            color: '#4caf50'
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.sam_peak_flow
+            primary: Peak flow
+            secondary: '{{ ''%.0f L/min'' % states(''sensor.sam_peak_flow'') | float(0) if has_value(''sensor.sam_peak_flow'') else ''--'' }}'
+            icon: mdi:lungs
+            icon_color: '{{ {''green'': ''#4caf50'', ''yellow'': ''#ff9800'', ''red'': ''#f44336''}.get(states(''sensor.sam_zone''), ''#607d8b'') }}'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: sensor.sam_zone
+            primary: Zone
+            secondary: '{{ {''green'': ''Green'', ''yellow'': ''Yellow · caution'', ''red'': ''Red · act now''}.get(states(''sensor.sam_zone''), ''--'') }}'
+            icon: mdi:traffic-light
+            icon_color: '{{ {''green'': ''#4caf50'', ''yellow'': ''#ff9800'', ''red'': ''#f44336''}.get(states(''sensor.sam_zone''), ''#607d8b'') }}'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.sam_fev1
+            primary: FEV1
+            secondary: '{{ ''%.2f L'' % states(''sensor.sam_fev1'') | float(0) if has_value(''sensor.sam_fev1'') else ''--'' }}'
+            icon: mdi:weather-windy
+            icon_color: '#2196f3'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: sensor.sam_personal_best
+            primary: Personal best
+            secondary: '{{ ''%.0f L/min'' % states(''sensor.sam_personal_best'') | float(0) if has_value(''sensor.sam_personal_best'') else ''--'' }}'
+            icon: mdi:trophy
+            icon_color: '#9c27b0'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: horizontal-stack
+        cards:
+          - type: custom:mushroom-template-card
+            entity: sensor.sam_last_reading
+            primary: Last reading
+            secondary: '{{ as_timestamp(states(''sensor.sam_last_reading'')) | timestamp_custom(''%b %-d, %H:%M'') if has_value(''sensor.sam_last_reading'') else ''--'' }}'
+            icon: mdi:clock-outline
+            icon_color: '#795548'
+            fill_container: true
+            tap_action:
+              action: more-info
+          - type: custom:mushroom-template-card
+            entity: sensor.sam_readings
+            primary: Readings
+            secondary: '{{ states(''sensor.sam_readings'') if has_value(''sensor.sam_readings'') else ''--'' }}'
+            icon: mdi:counter
+            icon_color: '#607d8b'
+            fill_container: true
+            tap_action:
+              action: more-info
+      - grid_options:
+          columns: full
+        type: custom:mini-graph-card
+        visibility: *id002
+        name: Of reference, last 10 days
+        icon: mdi:chart-line
+        entities:
+          - entity: sensor.sam_peak_flow_of_reference
+            name: Of reference
+        hours_to_show: 240
+        points_per_hour: 0.25
+        aggregate_func: min
+        smoothing: false
+        height: 120
+        line_width: 3
+        lower_bound: ~40
+        upper_bound: ~100
+        decimals: 0
+        color_thresholds:
+          - value: 0
+            color: '#f44336'
+          - value: 50
+            color: '#ff9800'
+          - value: 80
+            color: '#4caf50'
+        color_thresholds_transition: hard
+        show:
+          state: false
+          labels: true
+          points: false
+          fill: fade
+      - grid_options:
+          columns: full
+        type: markdown
+        content: '{% set rows = (state_attr(''sensor.sam_readings'', ''recent'') or [])[:8] %}{% if rows %}| Taken | L/min | FEV1 | | Meter |
+
+          |:--|--:|--:|--:|:--|
+
+          {% for r in rows %}| {{ as_timestamp(r.time) | timestamp_custom(''%b %-d, %H:%M'') }} | {{ r.pef }} | {{ ''%.2f'' % r.fev1 if r.fev1 is number else ''--'' }} | <font color="{{ {''green'': ''#4caf50'', ''yellow'': ''#ff9800'', ''red'': ''#f44336''}.get(r.zone, ''#607d8b'') }}">{{ r.percent if r.percent is number else ''--'' }} %</font> | {{ r.meter }} |
+
+          {% endfor %}{% else %}No readings yet.{% endif %}'
+  - type: grid
+    column_span: 3
+    cards:
+      - type: heading
+        heading: Long term
+        heading_style: title
+      - grid_options:
+          columns: 18
+        type: statistics-graph
+        title: Best peak flow per day
+        entities:
+          - entity: sensor.alex_peak_flow
+            name: Alex
+          - entity: sensor.sam_peak_flow
+            name: Sam
+        stat_types:
+          - max
+        period: day
+        days_to_show: 90
+        chart_type: line
+        hide_legend: false
+      - grid_options:
+          columns: 18
+        type: statistics-graph
+        title: Best FEV1 per day
+        entities:
+          - entity: sensor.alex_fev1
+            name: Alex
+          - entity: sensor.sam_fev1
+            name: Sam
+        stat_types:
+          - max
+        period: day
+        days_to_show: 90
+        chart_type: line
+        hide_legend: false

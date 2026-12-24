@@ -1,0 +1,51 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install test dependencies
+        run: pip install -r requirements_dev.txt
+
+      - name: Run the parser tests
+        run: pytest -q
+
+  home-assistant:
+    # Simulated meters and real config entries, in the Home Assistant image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [scenarios, entries]
+        image: ["2026.11.3", stable]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Run the tests
+        run: >
+          docker run --rm --network none -v "$PWD:/r:ro" -w /r --entrypoint python
+          ghcr.io/home-assistant/home-assistant:${{ matrix.image }}
+          -B tests/${{ matrix.script }}.py

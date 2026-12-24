@@ -1,0 +1,56 @@
+{
+  "entity": {
+    "button": {
+      "sync_now": {
+        "default": "mdi:sync"
+      }
+    },
+    "select": {
+      "next_person": {
+        "default": "mdi:account-arrow-right"
+      },
+      "reading_person": {
+        "default": "mdi:account-check"
+      }
+    },
+    "sensor": {
+      "fev1": {
+        "default": "mdi:weather-windy"
+      },
+      "last_reading": {
+        "default": "mdi:clock-outline"
+      },
+      "last_sync": {
+        "default": "mdi:sync"
+      },
+      "pef": {
+        "default": "mdi:lungs"
+      },
+      "pef_percent": {
+        "default": "mdi:percent"
+      },
+      "personal_best": {
+        "default": "mdi:trophy"
+      },
+      "readings": {
+        "default": "mdi:counter"
+      },
+      "unsynced_readings": {
+        "default": "mdi:tray-full"
+      },
+      "zone": {
+        "default": "mdi:traffic-light",
+        "state": {
+          "green": "mdi:check-circle",
+          "yellow": "mdi:alert",
+          "red": "mdi:alert-octagon"
+        }
+      }
+    }
+  },
+  "services": {
+    "assign_reading": {
+      "service": "mdi:account-check"
+    }
+  }
+}

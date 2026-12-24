@@ -1,0 +1,32 @@
+{
+  "domain": "peakflow",
+  "name": "Peak Flow Meter",
+  "bluetooth": [
+    {
+      "local_name": "HCF-*",
+      "service_uuid": "00008100-0000-1000-8000-00805f9b34fb"
+    },
+    {
+      "service_uuid": "0000ffe0-0000-1000-8000-00805f9b34fb"
+    }
+  ],
+  "categories": [
+    "health_wellbeing"
+  ],
+  "codeowners": [
+    "@pentafive"
+  ],
+  "config_flow": true,
+  "connectivity": [
+    "bluetooth"
+  ],
+  "dependencies": [
+    "bluetooth_adapters"
+  ],
+  "documentation": "https://github.com/pentafive/peakflow-ha-bridge",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/pentafive/peakflow-ha-bridge/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

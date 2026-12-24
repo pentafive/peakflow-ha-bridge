@@ -1,0 +1,211 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Peak Flow Meter",
+        "description": "A person can be added first or later. Readings are stored with the meter and can be given to a person at any time.",
+        "menu_options": {
+          "meter": "Add a meter",
+          "person": "Add a person"
+        }
+      },
+      "bluetooth_confirm": {
+        "description": "Set up the {model} peak flow meter {name}? Switch it on and keep it in range of a Bluetooth adapter or proxy.{note}"
+      },
+      "meter": {
+        "description": "Pick the meter. It only shows up while it is switched on.",
+        "data": {
+          "address": "Meter"
+        },
+        "data_description": {
+          "address": "The meters in range that aren't set up yet."
+        }
+      },
+      "person": {
+        "title": "Add a person",
+        "description": "Someone whose readings are tracked. They get their own peak flow, personal best and zone. Zones compare each reading with the expected PEF if you set one, otherwise their personal best.",
+        "data": {
+          "name": "Name",
+          "expected_pef": "Expected PEF (0 = use personal best)",
+          "green_percent": "Green zone from",
+          "yellow_percent": "Yellow zone from",
+          "personal_best_days": "Personal best over the last (days, 0 = all time)"
+        },
+        "data_description": {
+          "name": "Shown on dashboards and used in automations.",
+          "expected_pef": "In L/min, for example from your doctor. It takes the place of the personal best.",
+          "green_percent": "Readings at or above this percentage of the reference are green.",
+          "yellow_percent": "Readings from here up to the green zone are yellow. Anything lower is red.",
+          "personal_best_days": "Only readings this recent count towards the personal best."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This meter is already set up.",
+      "no_devices_found": "No meter in range. Switch it on and try again.",
+      "not_supported": "This device is not a supported peak flow meter."
+    },
+    "error": {
+      "zone_order": "The yellow zone must start below the green zone.",
+      "name_required": "Enter a name.",
+      "name_taken": "There is already a person with this name.",
+      "name_reserved": "This name is used for something else; pick another."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "description": "With \"Mark readings as synced\" on (the default), Home Assistant takes each reading off the meter once it is safely stored, so no phone app is needed; the app will not get those readings. Turn it off to leave the meter untouched for the app.\n\n\"Readings belong to\" sets whose readings this meter takes. Leave it on Nobody if several people share it, then pick the person for each reading on the meter's device page.\n\nThe expected PEF and zone settings below apply to a person's own settings instead; on a meter they are only used for readings nobody owns.",
+        "data": {
+          "mark_synced": "Mark readings as synced on the meter",
+          "stay_connected": "Stay connected for live results (the phone app can't connect meanwhile)",
+          "set_clock": "Set the meter's clock when it connects",
+          "send_expected_to_meter": "Send the expected PEF to the meter",
+          "person": "Readings belong to",
+          "assign_existing": "Also give this person the readings already stored that nobody owns",
+          "expected_pef": "Expected PEF (0 = use personal best)",
+          "green_percent": "Green zone from",
+          "yellow_percent": "Yellow zone from",
+          "personal_best_days": "Personal best over the last (days, 0 = all time)"
+        },
+        "data_description": {
+          "mark_synced": "Takes each reading off the meter once it is safely stored.",
+          "stay_connected": "Results appear shortly after each blow. The meter is let go after 45 seconds without one.",
+          "set_clock": "Keeps the times of the readings right.",
+          "send_expected_to_meter": "Writes the expected PEF below to the meter.",
+          "person": "Every reading on this meter is given to this person.",
+          "assign_existing": "Happens once, when you save.",
+          "expected_pef": "In L/min, for example from your doctor. It takes the place of the personal best.",
+          "green_percent": "Readings at or above this percentage of the reference are green.",
+          "yellow_percent": "Readings from here up to the green zone are yellow. Anything lower is red.",
+          "personal_best_days": "Only readings this recent count towards the personal best."
+        }
+      },
+      "person": {
+        "title": "Settings for {name}",
+        "description": "The zone of each reading is worked out against the expected PEF. Without one, the personal best over the period below is used, once there are 5 readings to go by.",
+        "data": {
+          "expected_pef": "Expected PEF (0 = use personal best)",
+          "green_percent": "Green zone from",
+          "yellow_percent": "Yellow zone from",
+          "personal_best_days": "Personal best over the last (days, 0 = all time)"
+        },
+        "data_description": {
+          "expected_pef": "In L/min, for example from your doctor. It takes the place of the personal best.",
+          "green_percent": "Readings at or above this percentage of the reference are green.",
+          "yellow_percent": "Readings from here up to the green zone are yellow. Anything lower is red.",
+          "personal_best_days": "Only readings this recent count towards the personal best."
+        }
+      }
+    },
+    "error": {
+      "zone_order": "The yellow zone must start below the green zone."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connected": {
+        "name": "Connected"
+      }
+    },
+    "sensor": {
+      "pef": {
+        "name": "Peak flow"
+      },
+      "fev1": {
+        "name": "FEV1"
+      },
+      "last_reading": {
+        "name": "Last reading"
+      },
+      "personal_best": {
+        "name": "Personal best"
+      },
+      "pef_percent": {
+        "name": "Peak flow of reference"
+      },
+      "zone": {
+        "name": "Zone",
+        "state": {
+          "green": "Green",
+          "yellow": "Yellow",
+          "red": "Red"
+        }
+      },
+      "unsynced_readings": {
+        "name": "Unsynced readings"
+      },
+      "last_sync": {
+        "name": "Last sync"
+      },
+      "readings": {
+        "name": "Readings"
+      }
+    },
+    "button": {
+      "sync_now": {
+        "name": "Sync now"
+      }
+    },
+    "select": {
+      "reading_person": {
+        "name": "Last reading belongs to",
+        "state": {
+          "unassigned": "Unassigned"
+        }
+      },
+      "next_person": {
+        "name": "Next reading is for (10 min)",
+        "state": {
+          "automatic": "Automatic"
+        }
+      }
+    }
+  },
+  "selector": {
+    "person": {
+      "options": {
+        "none": "Nobody: pick the person for each reading"
+      }
+    }
+  },
+  "services": {
+    "assign_reading": {
+      "name": "Assign reading",
+      "description": "Gives a reading to a person, or to nobody. Without a meter or reading, the newest reading on any meter is used.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "The person's name. Leave empty (or \"unassigned\") to give the reading to nobody."
+        },
+        "device_id": {
+          "name": "Meter",
+          "description": "The meter the reading was taken on."
+        },
+        "reading_id": {
+          "name": "Reading",
+          "description": "The reading_id from a peakflow_reading event. Defaults to the newest reading."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_person": {
+      "message": "No person called {name} is set up."
+    },
+    "no_reading_yet": {
+      "message": "This meter has no reading yet."
+    },
+    "not_a_meter": {
+      "message": "That device is not a loaded peak flow meter."
+    },
+    "reading_not_found": {
+      "message": "No such reading was found."
+    },
+    "not_saved": {
+      "message": "The change could not be saved."
+    }
+  }
+}
