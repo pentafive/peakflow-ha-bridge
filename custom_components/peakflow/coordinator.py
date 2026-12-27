@@ -142,6 +142,8 @@ class PeakFlowCoordinator(DataUpdateCoordinator[PeakFlowData]):
         self._last_activity = 0.0  # last command reply or live result, for the idle timeout
         self._released = False  # the current hold-off comes from letting go, not a failure
         self._last_adv = 0.0
+        self._settled_at = 0.0  # no connection before this: someone may be blowing (see settle_seconds)
+        self._settle_timer: CALLBACK_TYPE | None = None
         self._stopping = False
         self._range_timer: CALLBACK_TYPE | None = None
         self._retry_timer: CALLBACK_TYPE | None = None
@@ -185,12 +187,14 @@ class PeakFlowCoordinator(DataUpdateCoordinator[PeakFlowData]):
         if self._unsaved:
             self._schedule_retry()  # left over from before a reload
         if bluetooth.async_address_present(self.hass, self.address, connectable=True):
+            self._last_adv = time.monotonic()
+            self._settle()
             self._mark_in_range()
             self._start_session()
 
     async def async_stop(self) -> None:
         self._stopping = True
-        for cancel in (*self._cancel_callbacks, self._range_timer, self._retry_timer, self._next_timer):
+        for cancel in (*self._cancel_callbacks, self._range_timer, self._retry_timer, self._next_timer, self._settle_timer):
             if cancel:
                 cancel()
         self._cancel_callbacks.clear()
@@ -291,6 +295,7 @@ class PeakFlowCoordinator(DataUpdateCoordinator[PeakFlowData]):
         else:
             self._reconnect_after = 0.0
             self._released = False
+            self._settled_at = 0.0
             self._start_session()
 
     # --------------------------------------------------------- connection
@@ -308,9 +313,32 @@ class PeakFlowCoordinator(DataUpdateCoordinator[PeakFlowData]):
             self._reconnect_after = 0.0
         if not self.data.in_range:
             _LOGGER.debug("%s: advertising", self.address)
+            # Just switched on, unless this only follows a gap in a weak signal: waiting again after
+            # every gap could put the connection off for ever.
+            if not self._released and now - min(self._settled_at, self._last_adv) >= METER_GONE_GAP:
+                self._settle()
         self._last_adv = now
         self._mark_in_range()
         self.hass.loop.call_soon(self._start_session)
+
+    @callback
+    def _settle(self) -> None:
+        """Leave the meter alone for a moment, if it can't take a connection during a blow."""
+        wait = self.driver.info.settle_seconds
+        if not wait:
+            return
+        self._settled_at = time.monotonic() + wait
+        if self._settle_timer:
+            self._settle_timer()
+        self._settle_timer = async_call_later(self.hass, wait, self._settle_expired)
+        _LOGGER.debug("%s: connecting in %.0f s, so a blow can finish first", self.address, wait)
+
+    @callback
+    def _settle_expired(self, _now: datetime) -> None:
+        self._settle_timer = None
+        self._settled_at = min(self._settled_at, time.monotonic())
+        if self.data.in_range:  # otherwise the next advertisement connects
+            self._start_session()
 
     @callback
     def _mark_in_range(self) -> None:
@@ -334,7 +362,7 @@ class PeakFlowCoordinator(DataUpdateCoordinator[PeakFlowData]):
             return
         if self._session and not self._session.done():
             return
-        if time.monotonic() < self._reconnect_after:
+        if time.monotonic() < max(self._reconnect_after, self._settled_at):
             return
         self._session = self.entry.async_create_background_task(
             self.hass, self._async_session(), f"{DOMAIN} session {self.address}"
@@ -804,10 +832,11 @@ class PeakFlowCoordinator(DataUpdateCoordinator[PeakFlowData]):
             self._picks = [*self._picks, self._pick][-PICKS_KEPT:]
             self._arm_pick_timer()
             if self._released and self.stay_connected and not self.data.connected:
-                # They are about to blow: be there for it, as with "Sync now".
+                # They are about to blow: be there for it, or right after it if the meter needs that.
                 self._released = False
                 self._reconnect_after = 0.0
                 if self.data.in_range:
+                    self._settle()
                     self._start_session()
         self._picks_dirty = True
         self.track(self._save_picks(), "save pick")

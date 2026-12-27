@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+### Fixed
+- **Sonmol:** Home Assistant now waits 20 seconds after the meter is switched on before connecting. Connecting while
+  someone was blowing could leave the meter unreachable, with its Bluetooth icon on, until it was switched off and on
+- **Sonmol:** switching the meter off and on soon after a sync is noticed after 40 seconds of silence instead of 60
+
 ## 1.0.0
 First release.
 

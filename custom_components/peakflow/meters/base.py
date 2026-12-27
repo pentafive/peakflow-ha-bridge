@@ -30,6 +30,8 @@ class ModelInfo:
     live_only: bool = False
     # True if unrelated devices can look the same over Bluetooth.
     has_lookalikes: bool = False
+    # Seconds to leave the meter alone after it appears, for one that can't take a connection during a blow.
+    settle_seconds: float = 0.0
 
 
 @dataclass(frozen=True)

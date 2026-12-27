@@ -53,6 +53,9 @@ INFO = ModelInfo(
     notify_uuid="00008200-0000-1000-8000-00805f9b34fb",
     write_uuid="00008200-0000-1000-8000-00805f9b34fb",
     verified=True,
+    # A connection attempt that overlapped a blow left the real meter believing it was connected: silent, Bluetooth
+    # icon on, until it was switched off (2026-12-24). First blows came 3-11 s after it appeared.
+    settle_seconds=20.0,
 )
 
 

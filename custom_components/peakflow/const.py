@@ -77,7 +77,7 @@ IDLE_TIMEOUT = 45.0  # s without activity before HA lets go even with "Stay conn
 # After letting go, the meter pauses advertising for a while (seen 8 s and 29 s) and then
 # advertises again while still on. Only a silence this long means it slept or was switched
 # off (or the app is using it), so the next advertisement is a fresh start: connect then.
-METER_GONE_GAP = 60.0
+METER_GONE_GAP = 40.0
 IN_RANGE_SECONDS = 15.0  # the meter counts as in range this long after its last advertisement
 
 # A live result is paired with the meter's stored copy of the same blow when the values

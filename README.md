@@ -67,7 +67,7 @@ the meter. That gives two ways to use it:
 |---|---|---|
 | Mark readings as synced on the meter | on | On: Home Assistant owns syncing and takes each reading off the meter once it is stored; the phone app won't get those readings. Off: read-only |
 | Readings belong to | Nobody | The person every reading on this meter is given to (see People) |
-| Stay connected for live results | off | Sonmol only; Home Assistant always stays connected to the SpiroLink until you switch it off, because it sends readings as they are taken. On: each blow appears about 13 s later; after 45 s without a blow Home Assistant lets go so the meter can sleep (later if someone is picked under "Next reading is for"). The phone app can't connect while Home Assistant holds the link. Off: Home Assistant reads and lets go straight away. Either way, after letting go it leaves the meter alone until it has been silent for a minute (asleep, switched off, or connected to the app), then connects the next time the meter is switched on. Switching it off and on within a minute of Home Assistant letting go isn't noticed; press **Sync now** |
+| Stay connected for live results | off | Sonmol only; Home Assistant always stays connected to the SpiroLink until you switch it off, because it sends readings as they are taken. On: each blow appears about 13 s later; after 45 s without a blow Home Assistant lets go so the meter can sleep (later if someone is picked under "Next reading is for"). The phone app can't connect while Home Assistant holds the link. Off: Home Assistant reads and lets go straight away. Either way, after letting go it leaves the meter alone until it has been silent for 40 seconds (asleep, switched off, or connected to the app), then connects the next time the meter is switched on. Switching it off and on more quickly than that isn't noticed; press **Sync now** |
 | Expected PEF | 0 (use personal best) | Reference for the zones. Set per person; a meter's own value is used for readings nobody owns |
 | Green / yellow zone from | 80 % / 50 % | Zone thresholds, per person or per meter as above |
 | Personal best over the last | 365 days | 0 = all time |
@@ -198,6 +198,9 @@ Under Settings → Devices & services → Peak Flow Meter, delete each meter and
 - **SpiroLink:** switch it on within range before you blow. A reading taken while it isn't connected can be
   lost, and the AsthmaGo app can't connect while Home Assistant is. Switch the meter off when you're done.
 - The notes below describe the Sonmol meter.
+- Switch the meter on and blow straight away: Home Assistant waits 20 seconds after it appears before connecting.
+  A connection attempt during a blow can leave the meter unreachable, with its Bluetooth icon on. If that happens,
+  switch it off and on again; readings already taken are normally still on the meter.
 - In read-only mode Home Assistant sees a reading only if it reaches the meter before the phone app syncs
   it: switch the meter on near Home Assistant first, then use the app.
 - The meter takes one connection at a time. While Home Assistant is connected, the ePEF app can't
@@ -221,7 +224,8 @@ Under Settings → Devices & services → Peak Flow Meter, delete each meter and
 ## Troubleshooting
 - **The meter isn't found:** switch it on close to the adapter or proxy. It must be one that can *connect*,
   not only listen, and nothing else may be connected to the meter.
-- **A reading is missing:** press **Sync now** with a Sonmol switched on. For a SpiroLink, wait until
+- **A reading is missing:** with a Sonmol switched on, wait half a minute, then press **Sync now**. If it still
+  shows its Bluetooth icon but doesn't sync, switch it off and on. For a SpiroLink, wait until
   **Connected** is on before you blow, and leave it on for half a minute after.
 - **A reading has nobody's name on it:** see [People](#people).
 - **No zone or %:** see [Zones](#zones).

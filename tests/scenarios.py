@@ -15,6 +15,7 @@ commands arrive less than 140 ms apart.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import sys
@@ -22,6 +23,7 @@ import tempfile
 import time
 import traceback
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -48,6 +50,7 @@ from custom_components.peakflow.sensor import PERSON_SENSORS, PersonSensor
 ADDRESS = "A0:B1:C2:D3:E4:F5"
 TZ = "America/Chicago"
 H = bytes.fromhex
+REAL_GONE_GAP = C.METER_GONE_GAP  # the harness shortens it
 
 
 class Rec:
@@ -188,8 +191,10 @@ class FakeMeter:
 class Harness:
     def __init__(self, meter: FakeMeter, options: dict | None = None, seed: list[dict] | None = None,
                  storage: str | None = None, marking: bool = True, stay: bool = True,
-                 model: str | None = None):
+                 model: str | None = None, settle: float = 0.0, present: bool = False):
         self.meter = meter
+        self.settle_seconds = settle  # real: 20 s for the Sonmol; most scenarios skip the wait
+        self.present = present  # already switched on when Home Assistant starts
         self.model = model
         self.assigned: list[dict] = []
         self.options = {"mark_synced": marking, "stay_connected": stay, **(options or {})}
@@ -253,7 +258,7 @@ class Harness:
             patch.object(C, "establish_connection", fake_connect),
             patch.object(C.bluetooth, "async_ble_device_from_address", lambda *a, **k: object()),
             patch.object(C.bluetooth, "async_register_advertisement_callback", register_adv),
-            patch.object(C.bluetooth, "async_address_present", lambda *a, **k: False),
+            patch.object(C.bluetooth, "async_address_present", lambda *a, **k: self.present),
             patch.object(SONMOL, "COMMAND_TIMEOUT", 0.3),
             patch.object(C, "RETRY_BACKOFF", 0.3),
             patch.object(C, "CONNECT_BACKOFF", 0.3),
@@ -261,7 +266,7 @@ class Harness:
             patch.object(C, "MAX_RETRY_BACKOFF", 1.2),
             patch.object(C, "IN_RANGE_SECONDS", 0.8),  # real: 15 s, well above the meter's ~6-8 s pause
             patch.object(C, "RELEASE_HOLDOFF", 3.0),
-            patch.object(C, "METER_GONE_GAP", 0.9),  # real: 60 s
+            patch.object(C, "METER_GONE_GAP", 0.9),  # real: 40 s
             patch.object(C, "IDLE_TIMEOUT", 1.0),
             patch.object(CMI, "HELLO_WAIT", 0.5),
             patch.object(CMI, "WRITE_GAP", 0.002),
@@ -269,6 +274,7 @@ class Harness:
         for p in self.patches:
             p.start()
         self.c = C.PeakFlowCoordinator(hass, self.entry, ADDRESS, self.model)
+        self.c.driver.info = replace(self.c.driver.info, settle_seconds=self.settle_seconds)
         self.hub = get_hub(hass)
         self.hub.add_meter("x", self.c)
         meter.coordinator = self.c
@@ -299,6 +305,11 @@ class Harness:
         while time.monotonic() < end:
             self.advertise()
             await asyncio.sleep(every)
+
+    @contextlib.contextmanager
+    def in_range_for(self, seconds: float):
+        with patch.object(C, "IN_RANGE_SECONDS", seconds):
+            yield
 
     async def settle(self, seconds: float = 0.8):
         await asyncio.sleep(seconds)
@@ -539,7 +550,7 @@ async def s_release_ignores_post_disconnect_pause():
         await h.advertise_for(0.4)
         await asyncio.sleep(1.2)  # idle: HA lets go
         check(not h.c.data.connected and m.connects == 1, (h.c.data.connected, m.connects))
-        await asyncio.sleep(0.6)  # the meter's pause after a disconnect (seen up to 29 s; gone gap is 60 s)
+        await asyncio.sleep(0.6)  # the meter's pause after a disconnect (seen up to 29 s; gone gap is 40 s)
         await h.advertise_for(0.6)  # then it advertises again, still awake
         check(m.connects == 1, "reconnected after the meter's normal post-disconnect pause")
         await asyncio.sleep(1.0)  # now it sleeps: silent longer than the gone gap
@@ -557,6 +568,135 @@ async def s_release_then_long_silence_is_power_cycle():
         h.advertise()  # switched off and on: first advertisement since release, after a long silence
         await h.settle()
         check(m.connects == 2, "a power cycle right after release was ignored")
+
+
+async def s_settle_leaves_the_first_blows_alone():
+    # Seen 2026-12-24: connecting while someone blew left the real meter unreachable until it was switched off.
+    m = FakeMeter([])
+    async with Harness(m, stay=False, settle=0.7) as h:
+        await h.advertise_for(0.3)
+        m.blow(now_local(), 599, 4775)
+        await h.advertise_for(0.2)
+        check(m.connects == 0, "connected while the first blows were being taken")
+        await h.settle(0.9)  # no further advertisement is needed
+        check(m.connects == 1 and pefs(h) == [599] and not m.errors, (m.connects, pefs(h), m.errors))
+        await h.advertise_for(0.8)
+        check(m.connects == 1, "connected again while being left alone")
+        await asyncio.sleep(1.1)  # off, and on again
+        await h.advertise_for(0.5)
+        check(m.connects == 1, "did not wait the second time")
+        await h.settle(0.9)
+        check(m.connects == 2, "never connected the second time")
+
+
+async def s_settle_is_not_restarted_by_a_weak_signal():
+    m = FakeMeter([])
+    async with Harness(m, settle=1.0) as h:
+        with h.in_range_for(0.1):
+            started = time.monotonic()
+            while time.monotonic() - started < 2.0 and not m.connects:
+                h.advertise()
+                await asyncio.sleep(0.3)  # out of range between every two advertisements
+            check(m.connects == 1, "a weak signal put the connection off for ever")
+            check(m.connect_times[0] - started >= 0.95, "did not wait")
+
+
+async def s_settle_switched_off_meanwhile():
+    m = FakeMeter([])
+    async with Harness(m, settle=1.0) as h:
+        with h.in_range_for(0.2):
+            h.advertise()
+            await asyncio.sleep(1.3)  # on and straight off again
+            check(m.connects == 0, "tried to connect to a meter that is off")
+            h.advertise()  # on again after the gone gap, but soon after the first wait ended
+            await asyncio.sleep(0.1)
+            check(m.connects == 0, "did not wait after a power cycle")
+            await h.advertise_for(1.1)
+            check(m.connects == 1, m.connects)
+
+
+async def s_settle_quick_power_cycle_after_a_failure():
+    # Someone with a stuck meter switches it off and straight on again, then blows.
+    m = FakeMeter([])
+    m.fail_establish = 99
+    async with Harness(m, settle=0.3) as h:
+        with h.in_range_for(0.2):
+            await h.advertise_for(1.2)
+            tried = m.connects
+            check(tried >= 1, "never tried")
+            await asyncio.sleep(0.5)  # off for less than the gone gap
+            h.c._reconnect_after = 0.0  # the pause after the failure is over
+            h.advertise()
+            await asyncio.sleep(0.15)
+            check(m.connects == tried, "did not wait after a quick power cycle")
+            await h.advertise_for(0.3)
+            check(m.connects == tried + 1, (m.connects, tried))
+
+
+async def s_settle_sync_now_does_not_wait():
+    m = FakeMeter(queue(1))
+    async with Harness(m, settle=5.0) as h:
+        h.advertise()
+        await h.settle(0.1)
+        check(m.connects == 0, "did not wait")
+        await h.c.async_sync_now()
+        await h.settle()
+        check(m.connects == 1 and len(pefs(h)) == 1, (m.connects, pefs(h)))
+
+
+async def s_settle_not_started_while_left_alone():
+    # Seen 2026-12-24: after 45 idle seconds HA let go, then logged that it would connect in 20 s.
+    m = FakeMeter([])
+    async with Harness(m, settle=0.3) as h:
+        await h.advertise_for(0.5)
+        check(h.c.data.connected, "not connected")
+        await asyncio.sleep(1.3)  # idle, and out of range by its last advertisement: HA lets go
+        check(not h.c.data.connected and not h.c.data.in_range, (h.c.data.connected, h.c.data.in_range))
+        h.advertise()  # still on
+        check(h.c._settle_timer is None, "waiting to connect to a meter that is being left alone")
+        await h.advertise_for(0.6)
+        check(m.connects == 1, "connected to a meter that is being left alone")
+
+
+async def s_settle_when_home_assistant_starts():
+    m = FakeMeter(queue(1))
+    async with Harness(m, settle=0.6, present=True) as h:
+        await asyncio.sleep(0.3)
+        check(m.connects == 0, "connected at once to a meter found on at startup")
+        await h.settle(0.9)
+        check(m.connects == 1 and len(pefs(h)) == 1, (m.connects, pefs(h)))
+
+
+async def s_settle_after_a_pick():
+    m = FakeMeter([])
+    async with Harness(m, settle=0.5) as h:
+        h.add_person("p1", "Alex")
+        await h.advertise_for(0.8)
+        check(h.c.data.connected, "not connected")
+        await h.advertise_for(1.6)  # idle: HA lets go, the meter is still on
+        check(m.connects == 1 and not h.c.data.connected, (m.connects, h.c.data.connected))
+        h.c.set_next_person("p1")
+        await h.advertise_for(0.3)
+        check(m.connects == 1, "connected just as the picked person blows")
+        await h.advertise_for(0.5)
+        check(m.connects == 2, "never connected for the picked person")
+
+
+async def s_settle_unload_while_waiting():
+    m = FakeMeter([])
+    async with Harness(m, settle=0.4) as h:
+        h.advertise()
+        await h.settle(0.1)
+        await h.c.async_stop()
+        await asyncio.sleep(0.6)
+        check(m.connects == 0, "connected after being unloaded")
+
+
+async def s_settle_real_values():
+    # First blows on the real meter came 3-11 s after it appeared; its longest pause while on was 29 s.
+    check(SONMOL.INFO.settle_seconds >= 15, SONMOL.INFO.settle_seconds)
+    check(CMI.INFO.settle_seconds == 0, "the SpiroLink only sends readings while connected")
+    check(29 < REAL_GONE_GAP < 60, REAL_GONE_GAP)
 
 
 async def s_readonly_sync_now_skips_holdoff():
@@ -1664,6 +1804,7 @@ async def s_unload_during_a_write_keeps_memory_and_disk_equal():
             await asyncio.sleep(0.1)
             await h.c.async_stop()
         check(pefs(h) == [700] and [r["pef"] for r in m.on_disk()] == [700], (pefs(h), m.on_disk()))
+        await h.hass.async_block_till_done()  # the listener runs in the executor
         check(not h.c._unsaved and len(h.events) == 1, "would be stored twice after a reload")
 
 
